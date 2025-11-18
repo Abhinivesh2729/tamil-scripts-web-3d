@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Royal Tamil Archives | The Living Manuscript</title>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Noto+Serif+Tamil:wght@400;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+    
+    <!-- Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        eng: ['Cinzel', 'serif'],
+                        tam: ['"Noto Serif Tamil"', 'serif'],
+                        body: ['"Crimson Text"', 'serif'],
+                    },
+                    colors: {
+                        'parchment': '#f0e6d2',
+                        'ink': '#2c1810',
+                        'gold': '#b8860b',
+                        'red-stamp': '#8b0000'
+                    },
+                    backgroundImage: {
+                        'aged-paper': "url('https://www.transparenttextures.com/patterns/aged-paper.png')"
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #0f0805;
+            background-image: radial-gradient(circle at center, #2a1d15 0%, #000000 100%);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            perspective: 1500px;
+        }
+
+        /* Book Container */
+        .book-container {
+            width: 95vw;
+            height: 90vh;
+            max-width: 1400px;
+            background: #f0e6d2;
+            display: flex;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.9);
+            border-radius: 4px;
+            position: relative;
+            transform-style: preserve-3d;
+            border: 12px solid #3e2723; /* Leather Binding */
+        }
+
+        .book-spine {
+            position: absolute; left: 50%; top: 0; bottom: 0; width: 50px;
+            background: linear-gradient(to right, rgba(0,0,0,0.2), rgba(44, 24, 16, 0.8), rgba(0,0,0,0.2));
+            transform: translateX(-50%); z-index: 20; pointer-events: none;
+        }
+
+        .page {
+            flex: 1; padding: 40px; position: relative; overflow: hidden;
+            background-color: #f0e6d2;
+            background-image: url('https://www.transparenttextures.com/patterns/aged-paper.png');
+            box-shadow: inset 0 0 80px rgba(44, 24, 16, 0.15);
+        }
+
+        /* 3D Stage Blending */
+        #canvas-container {
+            width: 100%; height: 100%;
+            position: relative;
+            /* Vignette to make the 3D pop without hard borders */
+            background: radial-gradient(circle at center, rgba(44,24,16,0.0) 20%, rgba(44,24,16,0.1) 100%);
+        }
+
+        /* Scrollbar */
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-track { background: rgba(0,0,0,0.05); }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #8b4513; border-radius: 4px; }
+
+        /* Cover */
+        #cover {
+            position: absolute; inset: -12px; z-index: 100;
+            background: #3e2723;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            border: 2px solid #b8860b;
+            transform-origin: left center;
+            backface-visibility: hidden;
+            box-shadow: 5px 0 15px rgba(0,0,0,0.5);
+        }
+        
+        /* Button Fixes */
+        .nav-btn { cursor: pointer; position: relative; z-index: 10; }
+        .nav-btn:active { transform: scale(0.98); }
+    </style>
+</head>
+<body>
+
+    <!-- AUDIO TOGGLE -->
+    <button id="mute-btn" class="absolute top-6 right-6 z-50 text-gold border border-gold/30 px-6 py-2 bg-black/80 rounded-full hover:bg-gold hover:text-black transition-all font-eng text-xs tracking-widest shadow-lg cursor-pointer">
+        SOUND: ON
+    </button>
+
+    <div class="book-container" id="book">
+        
+        <!-- FRONT COVER -->
+        <div id="cover">
+            <div class="border-[6px] border-double border-gold p-12 text-center bg-[#2c1810] shadow-2xl relative overflow-hidden">
+                <!-- Decorative corners -->
+                <div class="absolute top-2 left-2 w-4 h-4 border-t-2 border-l-2 border-gold"></div>
+                <div class="absolute bottom-2 right-2 w-4 h-4 border-b-2 border-r-2 border-gold"></div>
+                
+                <h1 class="text-gold font-tam text-6xl mb-6 drop-shadow-md">தமிழ் காவியம்</h1>
+                <h2 class="text-parchment font-eng text-xl tracking-[0.4em] uppercase">The Royal Archives</h2>
+                <div class="w-16 h-16 mx-auto my-6 border border-gold/30 rounded-full flex items-center justify-center animate-spin-slow">
+                    <div class="w-12 h-12 border border-gold/60 rounded-full"></div>
+                </div>
+                <p class="text-gold/60 font-eng text-[10px] tracking-widest uppercase">Click to Open</p>
+            </div>
+        </div>
+
+        <!-- LEFT PAGE: Navigation -->
+        <div class="page border-r border-ink/10">
+            <div class="h-full flex flex-col z-10 relative">
+                <div class="text-center mb-8">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/7/7b/Tamil_Om.svg/1200px-Tamil_Om.svg.png" class="w-8 h-8 mx-auto opacity-40 mb-2 sepia" alt="Om">
+                    <h3 class="font-eng text-ink font-bold text-lg tracking-widest border-b border-ink/20 inline-block pb-1">Chronicles</h3>
+                </div>
+                
+                <!-- Nav List -->
+                <div class="flex-1 overflow-y-auto custom-scroll pr-2 space-y-4" id="nav-list">
+                    <!-- Nav Items injected via JS -->
+                </div>
+                
+                <div class="mt-4 text-center opacity-40 font-eng text-[9px]">
+                    Interactive WebGL Experience
+                </div>
+            </div>
+        </div>
+
+        <!-- SPINE -->
+        <div class="book-spine"></div>
+
+        <!-- RIGHT PAGE: 3D Stage & Text -->
+        <div class="page">
+            <div class="h-full relative flex flex-col">
+                
+                <!-- 3D VISUAL STAGE (Top 55%) -->
+                <div class="flex-grow relative mb-2 h-[55%]">
+                    <div id="canvas-container">
+                        <canvas id="three-canvas" class="w-full h-full outline-none"></canvas>
+                    </div>
+                </div>
+
+                <!-- TEXT CONTENT (Bottom 45%) -->
+                <div id="content-area" class="h-[45%] opacity-0 translate-y-4 flex flex-col justify-center z-10 relative">
+                    <div class="flex justify-between items-end mb-3 border-b border-ink/30 pb-2">
+                        <div>
+                            <h2 id="title-tam" class="font-tam text-4xl text-red-stamp font-bold leading-tight"></h2>
+                            <h3 id="title-eng" class="font-eng text-lg text-ink font-bold tracking-wide"></h3>
+                        </div>
+                        <div class="text-right">
+                            <span id="dynasty" class="block font-eng text-[9px] font-bold text-gold bg-ink px-2 py-1 rounded uppercase tracking-widest"></span>
+                            <span id="period" class="block text-[10px] font-body italic text-ink/70 mt-1"></span>
+                        </div>
+                    </div>
+                    <p id="desc" class="font-body text-xl text-ink leading-relaxed text-justify drop-shadow-sm"></p>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // 1. EXPANDED DATABASE
+        // ============================================
+        const ARCHIVES = [
+            {
+                category: 'Great Kings (மன்னர்கள்)',
+                items: [
+                    {
+                        id: 'rajaraja',
+                        nameEng: 'Raja Raja Chola I',
+                        nameTam: 'இராஜ இராஜ சோழன்',
+                        dynasty: 'Chola Empire',
+                        period: '985 – 1014 CE',
+                        desc: 'The "King of Kings". He built the Brihadisvara Temple, a granite marvel. The floating golden geometry represents the intricate architectural Vimana (tower) of Thanjavur.',
+                        visualType: 'temple',
+                        color: 0xffd700
+                    },
+                    {
+                        id: 'rajendra',
+                        nameEng: 'Rajendra Chola I',
+                        nameTam: 'இராஜேந்திர சோழன்',
+                        dynasty: 'Chola Navy',
+                        period: '1014 – 1044 CE',
+                        desc: 'The Conqueror of the Ganges. The flowing blue particles symbolize his massive naval fleet that dominated the Bay of Bengal and Southeast Asia.',
+                        visualType: 'ocean',
+                        color: 0x0077be
+                    },
+                    {
+                        id: 'adhiyaman',
+                        nameEng: 'Adhiyaman',
+                        nameTam: 'அதியமான்',
+                        dynasty: 'Velir Chieftain',
+                        period: 'Sangam Era',
+                        desc: 'One of the 7 Great Patrons. Famous for giving the rare "Nelli" (Gooseberry) fruit, which bestowed longevity, to the poet Avvaiyar instead of eating it himself.',
+                        visualType: 'nature', // New type
+                        color: 0x556b2f // Olive Green
+                    },
+                    {
+                        id: 'pari',
+                        nameEng: 'Vel Pari',
+                        nameTam: 'வேள்பாரி',
+                        dynasty: 'Velir Chieftain',
+                        period: 'Sangam Era',
+                        desc: 'A king known for his boundless generosity. He abandoned his golden chariot to support a jasmine climber plant that had no support to grow.',
+                        visualType: 'nature_gold', // New type
+                        color: 0xfffacd // Light Gold
+                    }
+                ]
+            },
+            {
+                category: 'Literature (இலக்கியம்)',
+                items: [
+                    {
+                        id: 'kural',
+                        nameEng: 'Thirukkural',
+                        nameTam: 'திருக்குறள்',
+                        dynasty: 'Thiruvalluvar',
+                        period: 'c. 300 BCE',
+                        desc: 'The Universal Veda. The floating particles represent the 1330 couplets guiding humanity through Virtue (Aram), Wealth (Porul), and Love (Inbam).',
+                        visualType: 'particles',
+                        color: 0xffffff
+                    },
+                    {
+                        id: 'purananuru',
+                        nameEng: 'Purananuru',
+                        nameTam: 'புறநானூறு',
+                        dynasty: 'Sangam Anthology',
+                        period: 'c. 1st Century BCE',
+                        desc: 'Four Hundred Songs of War and Wisdom. The shield and spear geometry represents the valor, heroism, and public life of ancient Tamils.',
+                        visualType: 'shield', // New type
+                        color: 0x8b0000 // Dark Red
+                    },
+                    {
+                        id: 'tolkappiyam',
+                        nameEng: 'Tolkappiyam',
+                        nameTam: 'தொல்காப்பியம்',
+                        dynasty: 'Tolkappiyar',
+                        period: 'c. 3rd Century BCE',
+                        desc: 'The oldest extant Tamil grammar text. The structured geometric rings symbolize the rigid yet beautiful grammatical structure of the language.',
+                        visualType: 'structure', // New type
+                        color: 0xcd853f // Peru
+                    }
+                ]
+            }
+        ];
+
+        // ============================================
+        // 2. THREE.JS ENGINE (Blended & Enhanced)
+        // ============================================
+        const SceneManager = {
+            scene: null, camera: null, renderer: null,
+            mesh: null,
+            frameId: null, time: 0,
+
+            init() {
+                const container = document.getElementById('canvas-container');
+                const canvas = document.getElementById('three-canvas');
+                
+                this.scene = new THREE.Scene();
+                // No fog, or very light fog to match parchment
+                // this.scene.background = null; // Transparent
+
+                this.camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+                this.camera.position.z = 6;
+
+                this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+                this.renderer.setSize(container.clientWidth, container.clientHeight);
+                this.renderer.setPixelRatio(window.devicePixelRatio);
+
+                // Warm Lighting to match the book
+                const ambient = new THREE.AmbientLight(0xffeeb1, 0.6); // Warm ambient
+                const point = new THREE.PointLight(0xffd700, 1, 10); // Gold point light
+                point.position.set(2, 2, 4);
+                
+                // Rim light for 3D pop
+                const rimLight = new THREE.SpotLight(0xffffff, 0.8);
+                rimLight.position.set(-5, 5, 0);
+                
+                this.scene.add(ambient, point, rimLight);
+
+                window.addEventListener('resize', () => {
+                    this.camera.aspect = container.clientWidth / container.clientHeight;
+                    this.camera.updateProjectionMatrix();
+                    this.renderer.setSize(container.clientWidth, container.clientHeight);
+                });
+
+                this.animate();
+            },
+
+            createVisual(type, colorHex) {
+                // Exit Animation
+                if (this.mesh) {
+                    const oldMesh = this.mesh;
+                    gsap.to(oldMesh.scale, { x:0, y:0, z:0, duration: 0.4, ease: "back.in(1.7)", onComplete: () => this.scene.remove(oldMesh) });
+                }
+
+                const color = new THREE.Color(colorHex);
+                let geometry, material;
+
+                if (type === 'temple') {
+                    // Abstract Temple Tower
+                    geometry = new THREE.IcosahedronGeometry(1.3, 1);
+                    material = new THREE.MeshStandardMaterial({ color: color, wireframe: true, metalness: 0.8, roughness: 0.2 });
+                    this.mesh = new THREE.Mesh(geometry, material);
+                    this.mesh.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.7), new THREE.MeshBasicMaterial({ color: color, wireframe: false, transparent: true, opacity: 0.5 })));
+
+                } else if (type === 'ocean') {
+                    // Wave Particles
+                    geometry = new THREE.PlaneGeometry(5, 3, 30, 30);
+                    material = new THREE.PointsMaterial({ color: color, size: 0.08, sizeAttenuation: true });
+                    this.mesh = new THREE.Points(geometry, material);
+                    this.mesh.rotation.x = -Math.PI / 3;
+
+                } else if (type === 'nature' || type === 'nature_gold') {
+                    // Organic Abstract Shape (Gooseberry/Jasmine)
+                    geometry = new THREE.DodecahedronGeometry(1.2, 0);
+                    material = new THREE.MeshStandardMaterial({ color: color, flatShading: true, metalness: 0.1, roughness: 0.8 });
+                    this.mesh = new THREE.Mesh(geometry, material);
+                    // Floating leaves
+                    const leafGeo = new THREE.ConeGeometry(0.2, 0.5, 4);
+                    for(let i=0; i<6; i++) {
+                        const leaf = new THREE.Mesh(leafGeo, material);
+                        leaf.position.set(Math.random()-0.5, Math.random()-0.5, Math.random()-0.5).multiplyScalar(1.8);
+                        leaf.lookAt(0,0,0);
+                        this.mesh.add(leaf);
+                    }
+
+                } else if (type === 'shield') {
+                    // War Shield
+                    const group = new THREE.Group();
+                    const shieldGeo = new THREE.CylinderGeometry(1.2, 1.2, 0.1, 32);
+                    const shieldMat = new THREE.MeshStandardMaterial({ color: color, metalness: 0.7, roughness: 0.4 });
+                    const body = new THREE.Mesh(shieldGeo, shieldMat);
+                    body.rotation.x = Math.PI / 2;
+                    
+                    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.05, 16, 60), new THREE.MeshStandardMaterial({ color: 0xffd700 }));
+                    
+                    group.add(body, rim);
+                    this.mesh = group;
+
+                } else if (type === 'structure') {
+                    // Grammar Structure
+                    const group = new THREE.Group();
+                    const ringGeo = new THREE.TorusGeometry(1, 0.02, 16, 100);
+                    const ringMat = new THREE.MeshBasicMaterial({ color: color });
+                    
+                    const r1 = new THREE.Mesh(ringGeo, ringMat);
+                    const r2 = new THREE.Mesh(ringGeo, ringMat); r2.rotation.y = Math.PI/2;
+                    const r3 = new THREE.Mesh(ringGeo, ringMat); r3.rotation.x = Math.PI/2;
+                    
+                    group.add(r1, r2, r3);
+                    this.mesh = group;
+
+                } else {
+                    // Particles (Default/Literature)
+                    geometry = new THREE.BufferGeometry();
+                    const count = 500;
+                    const pos = new Float32Array(count * 3);
+                    for(let i=0; i<count*3; i++) pos[i] = (Math.random() - 0.5) * 3.5;
+                    geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+                    material = new THREE.PointsMaterial({ color: color, size: 0.06, transparent: true, opacity: 0.8 });
+                    this.mesh = new THREE.Points(geometry, material);
+                }
+
+                this.mesh.userData = { type: type };
+                this.scene.add(this.mesh);
+
+                // Entrance
+                this.mesh.scale.set(0,0,0);
+                gsap.to(this.mesh.scale, { x:1, y:1, z:1, duration: 1.2, ease: "elastic.out(1, 0.5)" });
+            },
+
+            animate() {
+                this.frameId = requestAnimationFrame(() => this.animate());
+                this.time += 0.01;
+
+                if (this.mesh) {
+                    const type = this.mesh.userData.type;
+                    
+                    // General Float
+                    this.mesh.position.y = Math.sin(this.time) * 0.1;
+                    this.mesh.rotation.y += 0.005;
+
+                    if (type === 'ocean') {
+                        const positions = this.mesh.geometry.attributes.position.array;
+                        for(let i=0; i<positions.length; i+=3) {
+                            positions[i+2] = Math.sin(positions[i]*2 + this.time) * 0.5; 
+                        }
+                        this.mesh.geometry.attributes.position.needsUpdate = true;
+                    } 
+                    else if (type === 'shield') {
+                        this.mesh.rotation.y = Math.sin(this.time * 0.5) * 0.3; // Sway
+                    }
+                    else if (type === 'structure') {
+                        this.mesh.children.forEach((c, i) => c.rotation.z += 0.01 * (i+1));
+                    }
+                }
+
+                this.renderer.render(this.scene, this.camera);
+            }
+        };
+
+        // ============================================
+        // 3. APP CONTROLLER
+        // ============================================
+        const App = {
+            init() {
+                SceneManager.init();
+                this.renderNav();
+
+                // Cover Interaction
+                const cover = document.getElementById('cover');
+                cover.addEventListener('click', () => {
+                    // Sound
+                    AudioSys.init();
+                    AudioSys.playTone();
+
+                    // Animate Open
+                    gsap.to(cover, { 
+                        rotationY: -180, 
+                        duration: 1.5, 
+                        ease: "power2.inOut", 
+                        onComplete: () => {
+                            // IMPORTANT: Remove cover from interaction flow
+                            cover.style.display = 'none'; 
+                            this.loadItem(ARCHIVES[0].items[0]);
+                        }
+                    });
+                });
+
+                // Mute
+                document.getElementById('mute-btn').addEventListener('click', (e) => {
+                    AudioSys.toggle();
+                    e.target.innerText = AudioSys.isMuted ? "SOUND: OFF" : "SOUND: ON";
+                });
+            },
+
+            renderNav() {
+                const list = document.getElementById('nav-list');
+                
+                ARCHIVES.forEach(cat => {
+                    // Category Header
+                    const header = document.createElement('div');
+                    header.className = "text-red-stamp font-tam text-xs font-bold mt-6 mb-2 pl-2 border-l-2 border-red-stamp/40 uppercase tracking-widest";
+                    header.innerText = cat.category;
+                    list.appendChild(header);
+
+                    // Items
+                    cat.items.forEach(item => {
+                        const btn = document.createElement('button');
+                        btn.className = "nav-btn w-full text-left px-4 py-3 mb-2 text-ink hover:bg-ink/5 transition-all rounded border border-transparent hover:border-ink/10 flex justify-between items-baseline group bg-white/30";
+                        btn.onclick = () => this.loadItem(item);
+                        btn.innerHTML = `
+                            <span class="font-tam font-bold text-lg group-hover:text-red-stamp transition-colors">${item.nameTam}</span>
+                            <span class="text-[10px] font-eng opacity-60 uppercase tracking-wider">${item.nameEng}</span>
+                        `;
+                        list.appendChild(btn);
+                    });
+                });
+            },
+
+            loadItem(item) {
+                AudioSys.playTone();
+                
+                // 1. Trigger 3D Visual
+                SceneManager.createVisual(item.visualType, item.color);
+
+                // 2. Update Text (Animation)
+                const content = document.getElementById('content-area');
+                
+                gsap.timeline()
+                    .to(content, { opacity: 0, y: 10, duration: 0.2 })
+                    .call(() => {
+                        document.getElementById('title-tam').innerText = item.nameTam;
+                        document.getElementById('title-eng').innerText = item.nameEng;
+                        document.getElementById('dynasty').innerText = item.dynasty;
+                        document.getElementById('period').innerText = item.period;
+                        document.getElementById('desc').innerText = item.desc;
+                    })
+                    .to(content, { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" });
+            }
+        };
+
+        // ============================================
+        // 4. SIMPLE AUDIO SYSTEM
+        // ============================================
+        const AudioSys = {
+            ctx: null,
+            isMuted: false,
+            init() {
+                window.AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext();
+            },
+            toggle() { this.isMuted = !this.isMuted; },
+            playTone() {
+                if (!this.ctx || this.isMuted) return;
+                const t = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                
+                // Magic Sparkle Sound
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(400, t);
+                osc.frequency.exponentialRampToValueAtTime(800, t + 0.2);
+                
+                gain.gain.setValueAtTime(0.05, t);
+                gain.gain.linearRampToValueAtTime(0, t + 0.3);
+                
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(); osc.stop(t + 0.3);
+            }
+        };
+
+        // Start App
+        window.onload = () => App.init();
+
+    </script>
+</body>
+</html>
